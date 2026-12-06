@@ -1,0 +1,15 @@
+# dsh-prompt-enhancer — DSH bundle patch
+#
+# One Host row owns the /dsh-prompt/api/* routes and the auxiliary model call.
+# The Client half is declared by package.json dsh.client and renders the
+# composer control in conversation.input.left.
+#
+# `provider` and `model` are optional: leaving both empty makes the enhancer
+# follow the model the Session is already using. Set them together to pin one
+# route for every rewrite.
+- insert:
+    - id: prompt-enhancer
+      name: dsh-prompt-enhancer
+      config:
+        provider: ''
+        model: ''

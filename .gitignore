@@ -1,0 +1,11 @@
+# Dependencies / build output
+node_modules/
+*.tgz
+*.log
+coverage/
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

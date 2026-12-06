@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Prompt enhancer",
+    "description": "Adds an \"Enhance\" control beside the composer: it rewrites the current draft into a prompt with an explicit goal, constraints, output shape, and acceptance criteria, then returns it to the composer so you decide whether to send it."
+  }
+}

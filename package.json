@@ -1,0 +1,54 @@
+{
+  "name": "dsh-prompt-enhancer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prompt enhancer for DeepSeek Harness: rewrite the composer draft into a stronger prompt in place, review it, then send.",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "test",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "check": "node --check lib/index.js && node --check lib/client.js",
+    "test": "node test/host-harness.mjs && node test/client-harness.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "deepseek",
+    "prompt",
+    "prompt-engineering",
+    "composer"
+  ],
+  "author": "ZSj925",
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
