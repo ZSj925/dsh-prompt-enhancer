@@ -1,0 +1,40 @@
+name: CI
+
+# The plugin is plain ESM with no build step: the two harnesses are the whole
+# verification surface, so CI runs exactly what a contributor runs locally.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # package.json declares engines.node >= 20; both ends of the supported
+        # range are exercised so the floor is real rather than aspirational.
+        node: ['20', '22']
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Report versions
+        run: node --version && npm --version
+
+      - name: Syntax check
+        run: npm run check
+
+      - name: Run test harnesses
+        run: npm test
