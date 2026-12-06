@@ -1,5 +1,6 @@
 # dsh-prompt-enhancer
 
+[![CI](https://github.com/ZSj925/dsh-prompt-enhancer/actions/workflows/ci.yml/badge.svg)](https://github.com/ZSj925/dsh-prompt-enhancer/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node.js](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](package.json)
 
