@@ -1,6 +1,6 @@
 {
   "name": "dsh-prompt-enhancer",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Prompt enhancer for DeepSeek Harness: rewrite the composer draft into a stronger prompt in place, review it, then send.",
   "type": "module",
@@ -34,7 +34,9 @@
     "client": {
       "platform": "web",
       "immediately": true,
-      "inject": ["@deepseek-ai/dsh-client-ui-conversation"]
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
     }
   },
   "keywords": [

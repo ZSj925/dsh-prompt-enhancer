@@ -245,7 +245,8 @@ function makeHarness({ input } = {}) {
     hookIndex = 0
     tree = Page({
       sessionId: 'session-1',
-      t: (key) => `t:${key}`,
+      t: (key, vars) =>
+        vars === undefined ? `t:${key}` : `t:${key}${JSON.stringify(vars)}`,
       useInput: () => state,
       inputActions,
     })
@@ -439,6 +440,181 @@ await caseRun('an empty rewrite from the Host is treated as a failure', async ()
   await click(h.render())
   assert.deepEqual(h.inputActions.setDraftCalls, [])
   assert.equal(findNotice(h.getTree()).props['data-dsh-prompt-enhancer-tone'], 'error')
+})
+
+// ---------------------------------------------------------- file attachments
+/** One dropped-file chip as the composer projects it. */
+function fileChip({ offset, label = 'main.ts', path = 'src/main.ts' }) {
+  return {
+    occurrenceId: `occ-${offset}`,
+    source: 'reference',
+    ref: path,
+    offset,
+    length: path.length,
+    label,
+    appearance: 'file',
+    clipboardText: path,
+  }
+}
+
+await caseRun('a draft with a file chip can be enhanced (the reported bug)', async () => {
+  fetchHandler = async () => jsonResponse(200, { ok: true, enhanced: '请修复 src/main.ts 的登录问题', unchanged: false })
+  const path = 'src/main.ts'
+  const draft = `修一下 ${path}`
+  const h = makeHarness({
+    input: { draft, attachmentIds: ['a1'], phase: 'plain', occurrences: [fileChip({ offset: 4 })] },
+  })
+  const button = findButton(h.render())
+  assert.equal(button.props.disabled, false, 'a file chip must not disable the control')
+  assert.equal(button.props['data-dsh-prompt-enhancer-state'], 'idle')
+  await click(h.getTree())
+  assert.equal(fetchCalls.length, 1, 'the Host is actually called')
+})
+
+await caseRun('only the prose is sent, never the file mention', async () => {
+  fetchHandler = async () => jsonResponse(200, { ok: true, enhanced: '更强的提示词 src/main.ts', unchanged: false })
+  const draft = '修一下 src/main.ts'
+  const h = makeHarness({
+    input: { draft, attachmentIds: ['a1'], phase: 'plain', occurrences: [fileChip({ offset: 4 })] },
+  })
+  await click(h.render())
+  const sent = JSON.parse(fetchCalls[0].init.body)
+  assert.equal(sent.text, '修一下 ', 'the file mention is not part of the rewrite input')
+})
+
+await caseRun('the rewrite keeps the file chip, re-placed inside the new text', async () => {
+  fetchHandler = async () => jsonResponse(200, { ok: true, enhanced: '请修复 src/main.ts 的登录问题', unchanged: false })
+  const path = 'src/main.ts'
+  const draft = `修一下 ${path}`
+  const h = makeHarness({
+    input: { draft, attachmentIds: ['a1'], phase: 'plain', occurrences: [fileChip({ offset: 4 })] },
+  })
+  await click(h.render())
+  const next = h.inputActions.setDraftCalls[0]
+  assert.equal(typeof next, 'object', 'a semantic draft is needed to restore chips')
+  assert.equal(next.text, '请修复 src/main.ts 的登录问题')
+  assert.equal(next.references.length, 1, 'the chip survives the rewrite')
+  const ref = next.references[0]
+  assert.equal(ref.source, 'reference')
+  assert.equal(ref.ref, path)
+  assert.equal(ref.appearance, 'file')
+  assert.equal(next.text.slice(ref.offset, ref.offset + ref.length), path, 'offset points at the mention')
+})
+
+await caseRun('a chip the model dropped is re-appended rather than lost', async () => {
+  fetchHandler = async () => jsonResponse(200, { ok: true, enhanced: '请修复登录问题', unchanged: false })
+  const path = 'src/main.ts'
+  const draft = `修一下 ${path}`
+  const h = makeHarness({
+    input: { draft, attachmentIds: ['a1'], phase: 'plain', occurrences: [fileChip({ offset: 4 })] },
+  })
+  await click(h.render())
+  const next = h.inputActions.setDraftCalls[0]
+  assert.equal(next.references.length, 1, 'the reference must not be dropped')
+  const ref = next.references[0]
+  assert.ok(next.text.includes(path), 'the mention is restored into the text')
+  assert.equal(next.text.slice(ref.offset, ref.offset + ref.length), path)
+})
+
+await caseRun('two chips keep their relative order', async () => {
+  fetchHandler = async () => jsonResponse(200, { ok: true, enhanced: '对照 src/a.ts 与 src/b.ts', unchanged: false })
+  const draft = '对照 src/a.ts 与 src/b.ts'
+  const h = makeHarness({
+    input: {
+      draft,
+      attachmentIds: ['a1', 'a2'],
+      phase: 'plain',
+      occurrences: [
+        fileChip({ offset: 3, label: 'a.ts', path: 'src/a.ts' }),
+        fileChip({ offset: 14, label: 'b.ts', path: 'src/b.ts' }),
+      ],
+    },
+  })
+  await click(h.render())
+  const next = h.inputActions.setDraftCalls[0]
+  assert.equal(next.references.length, 2)
+  assert.deepEqual(
+    next.references.map((ref) => ref.ref),
+    ['src/a.ts', 'src/b.ts'],
+    'document order is preserved',
+  )
+  const sorted = next.references.slice().sort((a, b) => a.offset - b.offset)
+  assert.deepEqual(next.references.map((r) => r.offset), sorted.map((r) => r.offset))
+  for (const ref of next.references) {
+    assert.equal(next.text.slice(ref.offset, ref.offset + ref.length), ref.clipboardText)
+  }
+})
+
+await caseRun('a folder chip is allowed too', async () => {
+  fetchHandler = async () => jsonResponse(200, { ok: true, enhanced: '看一下 src/ 目录', unchanged: false })
+  const folder = {
+    occurrenceId: 'occ-0',
+    source: 'reference',
+    ref: 'src/',
+    offset: 0,
+    length: 4,
+    label: 'src/',
+    appearance: 'folder',
+    clipboardText: 'src/',
+  }
+  const h = makeHarness({ input: { draft: '看一下 src/', attachmentIds: [], phase: 'plain', occurrences: [folder] } })
+  assert.equal(findButton(h.render()).props.disabled, false)
+})
+
+await caseRun('a session quote chip still disables the control', async () => {
+  const quote = { occurrenceId: 'q1', source: 'session', ref: 'session-9', offset: 0, length: 5, label: '会话', clipboardText: 'abcde' }
+  const h = makeHarness({ input: { draft: 'abcde 总结', attachmentIds: [], phase: 'plain', occurrences: [quote] } })
+  const button = findButton(h.render())
+  assert.equal(button.props.disabled, true, 'non-file chips keep the original guard')
+  assert.equal(button.props['data-dsh-prompt-enhancer-state'], 'disabled')
+})
+
+await caseRun('attachments without any prose explain what is missing', async () => {
+  const path = 'src/main.ts'
+  const h = makeHarness({
+    input: { draft: ` ${path}`, attachmentIds: ['a1'], phase: 'plain', occurrences: [fileChip({ offset: 1 })] },
+  })
+  const button = findButton(h.render())
+  assert.equal(button.props.disabled, true, 'no prose means nothing to rewrite')
+  assert.equal(button.props.title, 't:noTextTip')
+})
+
+await caseRun('after a rewrite with files, undo restores text and chips together', async () => {
+  fetchHandler = async () => jsonResponse(200, { ok: true, enhanced: '请修复 src/main.ts 的登录问题', unchanged: false })
+  const path = 'src/main.ts'
+  const draft = `修一下 ${path}`
+  const h = makeHarness({
+    input: { draft, attachmentIds: ['a1'], phase: 'plain', occurrences: [fileChip({ offset: 4 })] },
+  })
+  await click(h.render())
+  const undo = findUndo(h.getTree())
+  assert.ok(undo !== undefined, 'undo is offered')
+  undo.props.onClick({ preventDefault() {}, stopPropagation() {} })
+  const restored = h.inputActions.setDraftCalls[1]
+  assert.equal(restored.text, draft, 'the original text comes back')
+  assert.equal(restored.references.length, 1, 'and so does the chip')
+  assert.equal(restored.text.slice(restored.references[0].offset, restored.references[0].offset + restored.references[0].length), path)
+})
+
+await caseRun('the success notice mentions the kept attachments', async () => {
+  fetchHandler = async () => jsonResponse(200, { ok: true, enhanced: '请修复 src/main.ts 的问题', unchanged: false })
+  const path = 'src/main.ts'
+  const h = makeHarness({
+    input: { draft: `修一下 ${path}`, attachmentIds: ['a1'], phase: 'plain', occurrences: [fileChip({ offset: 4 })] },
+  })
+  await click(h.render())
+  const notice = findNotice(h.getTree())
+  assert.equal(notice.props['data-dsh-prompt-enhancer-tone'], 'ok')
+  assert.match(notice.props['data-dsh-prompt-enhancer-notice'], /doneWithFilesTip/u)
+  assert.match(notice.props['data-dsh-prompt-enhancer-notice'], /"count":1/u)
+})
+
+await caseRun('a plain-text rewrite still passes a bare string (no chips involved)', async () => {
+  fetchHandler = async () => jsonResponse(200, { ok: true, enhanced: '更强的提示词', unchanged: false })
+  const h = makeHarness({ input: { draft: '写个登录页', attachmentIds: [], phase: 'plain', occurrences: [] } })
+  await click(h.render())
+  assert.equal(h.inputActions.setDraftCalls[0], '更强的提示词', 'the no-attachment path is unchanged')
+  assert.equal(findNotice(h.getTree()).props['data-dsh-prompt-enhancer-notice'], 't:doneTip')
 })
 
 // ------------------------------------------------------------------- report
