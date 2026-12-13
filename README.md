@@ -72,7 +72,8 @@
 
 - **不会自动发送**。改写只改草稿，发送始终是你按 Enter 的动作。
 - **不写会话日志**。改写是草稿期辅助，不产生 `session` 事件，会话记录仍然只是你真正发出去的内容。
-- **不改动含引用或命令的草稿**。带引用 chip 或 `/命令` 的草稿，按钮直接禁用——那种草稿的序列化属于输入框本身，改写会有丢失引用的风险。
+- **改写附件时不看附件内容**。拖入的文件会以 chip 形式留在草稿里，改写只针对你打的文字，附件 chip 原样保留；模型不会读取文件内容，也不会改写文件路径。
+- **不改动含会话引用或命令的草稿**。引用会话片段的 chip 或 `/命令` 会让按钮禁用——那种草稿的序列化属于输入框本身，改写会有丢失引用的风险。
 - **不覆盖你新输入的内容**。改写期间你继续打字的话，结果会被丢弃并提示，不会吞掉你的编辑。
 
 ## 安装
@@ -130,7 +131,7 @@ plugin_manager install_bundle  target=<本目录绝对路径>
 │   └── en.json               英文标题与描述
 ├── test/
 │   ├── host-harness.mjs      Host 侧 23 项检查
-│   └── client-harness.mjs    Client 侧 13 项检查
+│   └── client-harness.mjs    Client 侧 24 项检查
 ├── cordis.patch.yml          Bundle patch：插入插件行
 ├── icon.svg                  插件图标
 ├── package.json              清单与 dsh.client 声明
@@ -150,7 +151,7 @@ npm test        # 运行两套 harness
 
 ```bash
 node test/host-harness.mjs     # 23 项：路由、鉴权、限额、脱壳、错误映射
-node test/client-harness.mjs   # 13 项：禁用条件、改写回填、撤销、竞态
+node test/client-harness.mjs   # 24 项：禁用条件、改写回填、附件 chip、撤销、竞态
 ```
 
 两套 harness 都不需要浏览器，也不访问任何 provider：Host 侧的模型调用被桩替换，Client 侧的 `fetch`、React 与 Cordis 上下文都是本地替身。
